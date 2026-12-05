@@ -1,0 +1,269 @@
+\documentclass[11pt, a4paper]{article}
+
+% --- JĘZYK I KODOWANIE ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[polish]{babel}
+\usepackage{lmodern}
+
+% --- UKŁAD STRONY I TYPOGRAFIA ---
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{setspace}
+\onehalfspacing
+\usepackage{indentfirst}
+\usepackage{microtype}
+
+% --- MATEMATYKA, GRAFIKI, TABELE ---
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{subcaption}
+
+% --- KOLORY I LINKI ---
+\usepackage{xcolor}
+\usepackage[colorlinks=true, linkcolor=black, citecolor=blue, urlcolor=blue]{hyperref}
+
+% --- FORMATOWANIE KODU ---
+\usepackage{listings}
+\lstset{
+	language=Python,
+	basicstyle=\ttfamily\small,
+	keywordstyle=\color{blue}\bfseries,
+	commentstyle=\color{gray}\itshape,
+	stringstyle=\color{teal},
+	numbers=left,
+	numberstyle=\tiny\color{gray},
+	frame=single,
+	breaklines=true,
+	inputencoding=utf8,
+	extendedchars=true
+}
+
+\begin{document}
+	
+	% ================= STRONA TYTUŁOWA =================
+	\begin{titlepage}
+		\centering
+		{\large Politechnika Wrocławska \par}
+		{\normalsize Wydział Matematyki \par}
+		
+		\vspace{3.5cm}
+		
+		{\LARGE \bfseries Metody balansowania gier strategicznych na~podstawie gry kółko i~krzyżyk \par}
+		\vspace{0.6cm}
+		{\large \itshape Balancing Methods for Strategy Games: A~Case Study of Tic-Tac-Toe \par}
+		
+		\vspace{2.5cm}
+		
+		\begin{flushright}
+			\textbf{Autorzy:} \\
+			Dominik Działowski \\
+			Michał Merta \\[1cm]
+			\textbf{Prowadzący / Promotor:} \\
+			dr inż. Andrzej Giniewicz
+			
+			
+		\end{flushright}
+		
+		\vfill
+		{\large Wrocław, \the\year \par}
+	\end{titlepage}
+	
+	% ================= SPIS TREŚCI =================
+	\tableofcontents
+	\newpage
+	
+	% ================= 1. WSTĘP =================
+	\section{Wstęp}
+	
+	Jednym z fundamentalnych zagadnień w analizie deterministycznych gier kombinatorycznych o pełnej informacji jest problem asymetrii spowodowanej kolejnością wykonywania ruchów, a przede wszystkim pierwszeństwem rozpoczęcia rozgrywki. Gracz pierwszy często ma z tego powodu wymierną przewagę strategiczną, określoną jako przewaga pierwszego gracza. Zjawisko to jest widoczne zarówno w złożonych grach planszowych, takich jak np. szachy \cite{ribeiro2013}, jak i w prostych modelach o niewielkiej przestrzeni stanów.
+	\subsection{Cel}
+	
+	W niniejszej pracy skupiono się na analizie asymetrii pierwszego ruchu w deterministycznych grach kombinatorycznych o pełnej informacji na przykładzie gry znanej jako kółko i krzyżyk. Ponadto w pracy opracowano i zweryfikowano ilościowo mechanizmy pozwalające zredukować, odwrócić lub usunąć przewagę pierwszego gracza w owej grze.
+	
+	\subsection{Motywacja i krótki opis problemu}
+	
+	Z teoretycznego punktu widzenia klasyczna wersja kółka i krzyżyk jest grą rozwiązaną -- przy założeniu bezbłędnej gry obu stron każda partia kończy się remisem. Taki wynik bywa mylnie utożsamiany ze sprawiedliwością gry. W praktyce jednak rzadko graczy możemy uznać za idealnych i wprowadzenie prawdopodobieństwa błędu graczy natychmiast ujawnia silną przewagę gracza rozpoczynającego. Wynika ona zarówno z inicjatywy w zajmowaniu kluczowych pól planszy, jak i nieparzystej liczby dostępnych ruchów. Przewodnią motywacją jest zatem pokazanie, iż gra pomimo teoretycznego rozwiązania wynikiem remisowym wcale nie musi oznaczać gry sprawiedliwej oraz potrzeba zbadania skuteczności różnych metod niwelowania tej dysproporcji.
+	
+	\subsection{Zakres pracy}
+	
+	W ramach pracy zaprojektowano i przeprowadzono serię eksperymentów symulacyjnych w języku programowania Python, wykorzystując algorytmy deterministyczne (Min-Max) oraz probabilistyczne (Monte Carlo Tree Search).
+	
+	W~kolejnych rozdziałach przedstawiono:
+	\begin{itemize}
+		\item podstawy teoretyczne z zakresu teorii gier, opis wykorzystywanych algorytmów oraz wykorzystane metryki oceny balansu,
+		\item analizę wstępną klasycznego wariantu gry, stanowiącą punkt odniesienia dla dalszych eksperymentów oraz ilustrującą różnice profilu rozgrywki między algorytmami Min-Max i MCTS,
+		\item ocenę skuteczności wybranych mechanik balansujących: zmiany sekwencji ruchów, odwrócenia warunku zwycięstwa, zasady tortu oraz propozycję z dodaniem nowych warunków i mechanik koniecznych do zwycięstwa,
+		\item zbiorcze porównanie wszystkich przebadanych metod oraz wnioski dotyczące ich przydatności w redukowaniu przewagi pierwszego gracza.
+	\end{itemize}
+	
+	% ================= 2. PODSTAWY TEORETYCZNE =================
+	\section{Podstawy teoretyczne}
+	
+	W niniejszym rozdziale przedstawiono podstawy formalne do dalszej analizy z zakresu teorii gier, algorytmów decyzyjnych wykorzystanych w badaniach, modelu gracza nieoptymalnego, metryk oceny balansu oraz szczegółowej metodologii przeprowadzonych eksperymentów symulacyjnych.
+	
+	\subsection{Definicje z teorii gier}
+	
+	Rozważane w pracy wersje gry w kółko i krzyżyk należą do klasy deterministycznych, skończonych gier kombinatorycznych dwuosobowych o sumie zerowej oraz pełnej i doskonałej informacji \cite{berlekamp2001}. Przekłada się to na kilka istotnych własności:
+	
+	\begin{itemize}
+		\item w rozgrywce bierze udział dwóch graczy wykonujących ruchy naprzemiennie (lub według ściśle określonej sekwencji),
+		\item obaj gracze znają pełną historię rozgrywki, reguły gry oraz bieżący stan planszy w dowolnym momencie,
+		\item zysk jednego gracza jest równoważny ze stratą gracza drugiego. W przypadku kółka i krzyżyk można to wyrazić funkcją wypłaty postaci $u \in \{-1, 0, 1\}$, odpowiadającą w podanej kolejności przegranej, remisowi, wygranej gracza rozpoczynającego,
+		\item nie występują elementy losowe, każdy ruch jednoznacznie przekształca aktualny stan planszy w następny.
+	\end{itemize}
+	
+	W literaturze klasyczne kółko i krzyżyk zaliczane jest do klasy gier rozwiązanych, dla których znana jest teoretyczna wartość gry oraz strategia optymalna dla każdej ze stron. Przy założeniu bezbłędnej gry każda partia kończy się remisem \cite{vandenherik2002}.
+
+		\subsection{Użyte algorytmy}
+		
+		Do modelowania racjonalnych decyzji graczy wykorzystano dwa algorytmy przeszukiwania drzewa gry, różniące się sposobem oceny pozycji.
+		
+		\paragraph{Algorytm Min-Max}
+		Algorytm Min-Max jest często wykorzystywanym algorytmem przeszukiwania drzewa gry w głąb. Jest on oparty na założeniu pełnej racjonalności przeciwnika \cite{vonneumann1944}. Algorytm określa wartość gry w każdym stanie rekurencyjnie, zaczynając od liści drzewa. W węzłach gracza maksymalizującego wybierany jest ruch prowadzący do najwyższej pewnej wartości wypłaty. W węzłach gracza minimalizującego natomiast analogicznie, ruch prowadzący do najniższej pewnej wartości wypłaty dla przeciwnika. Taką konstrukcję algorytmu można rozumieć jako optymalizację najgorszego przypadku. 
+		
+		Z racji, że przestrzeń stanów w grze z maksymalnie 9 ruchami jest niewielka, algorytm przeszukuje całe drzewo gry.
+		
+		\paragraph{Monte Carlo Tree Search (MCTS)}
+		Algorytm Monte Carlo Tree Search jest algorytmem przeszukiwania drzewa gry opartym na losowości. Zamiast przeglądu wszystkich możliwych wariantów algorytm koncentruje się na najbardziej obiecujących gałęziach \cite{browne2012}. Każda iteracja składa się z 4 etapów:
+		
+		\begin{enumerate}
+			\item \textbf{Selekcja} -- przejście od korzenia w głąb drzewa zgodnie ze wzorem równoważącym eksploatację najlepszych poznanych ruchów z eksploracją mniej zbadanych wariantów. Zastosowano do tego klasyczny wzór UCT \cite{kocsis2006}:
+			\begin{equation}
+				\mathrm{UCT}(v_i) = \frac{w_i}{n_i} + c \sqrt{\frac{\ln N}{n_i}},
+			\end{equation}
+			
+			gdzie $w_i$ oznacza sumę uzyskanych nagród w węźle $v_i$, $n_i$ to liczba odwiedzin danego węzła, $N$ to liczba odwiedzin jego rodzica. $c > 0$ jest stałą eksploracji i w naszym kodzie przyjmuje ona wartość $c = \sqrt{2}$ zgodnie ze standardową literaturą \cite{kocsis2006}.
+			
+			\item \textbf{Ekspansja} -- po dotarciu do węzła posiadającego nieprzetestowane ruchy dodawany jest nowy węzeł potomny odpowiadający nieprzetestowanemu jeszcze ruchowi,
+			\item \textbf{Symulacja} -- rozegranie partii od nowego węzła aż do końca rozgrywki za pomocą losowych ruchów,
+			\item \textbf{Propagacja wsteczna} -- zaktualizowanie liczników wygranych i odwiedzin każdego węzła na ścieżce.
+		\end{enumerate}
+		W przeciwieństwie do algorytmu Min-Max, MCTS nie zakłada idealnego przeciwnika, dzięki czemu skuteczniej wybiera spośród dwóch pozornie remisowych wyborów ten, który otwiera przeciwnikowi więcej dróg do popełnienia błędu. Z tego powodu w pracy analizy zdecydowanie częściej przeprowadzano na symulacjach z wykorzystaniem tej metody.
+
+	\subsection{Model gracza nieoptymalnego}
+	
+	Ocena sprawiedliwości gry tylko dla dwójki idealnych graczy nie opisuje dobrze balansu rozgrywki, ponieważ w praktyce ludzie popełniają błędy. W nawiązaniu do podejścia opartego na symulacjach z ograniczoną rozgrywką, w pracy przyjęto model gracza nieoptymalnego \cite{jaffe2012}. W tym celu przyjęto parametr umiejętności gracza $\alpha \in [0, 1]$.
+	
+	
+	W~każdej turze gracz wykonuje ruch według następującej reguły probabilistycznej:
+	\begin{itemize}
+		\item z prawdopodobieństwem $\alpha$ wybiera ruch wskazany przez optymalny algorytm decyzyjny,
+		\item z~prawdopodobieństwem $1 - \alpha$ wykonuje ruch w pełni losowy.
+	\end{itemize}
+	Badanie przeprowadzono na siatce wszystkich kombinacji parametrów $(\alpha_X, \alpha_O) \in \{0{,}0;\; 0{,}1;\; \dots;\; 1{,}0\}^2$, co pozwala zaobserwować zachowanie gry w pełnym spektrum relacji sił między graczami.
+	
+	\subsection{Metryki oceny balansu}
+	
+	Dla każdej pary poziomów umiejętności $(\alpha_X, \alpha_O)$ na siatce $n \times n$ (w pracy $n = 11$) wyznaczono liczbę zwycięstw gracza rozpoczynającego ($W_X$), gracza drugiego ($W_O$) oraz remisów ($R$). Jako podstawową miarę przewagi w pojedynczej komórce siatki przyjęto logarytm naturalny ilorazu szans z poprawką Haldane'a-Anscombe'a \cite{haldane1956}. Poprawka ta zabezpiecza przed dzieleniem przez zero oraz przed logarytmem z zera.
+	\begin{equation}
+		M_{ij} = \ln\left(\frac{W_X + 0{,}5}{W_O + 0{,}5}\right).
+	\end{equation}
+
+	Wartość $M_{ij} = 0$ oznacza idealną równowagę między graczami, wartości dodatnie wskazują na przewagę gracza X, natomiast ujemne -- na przewagę gracza O.
+	
+	W grze w pełni sprawiedliwej zamiana poziomów umiejętności graczy powinna prowadzić do identycznej wartości bezwzględnej logarytmu szans, lecz o przeciwnym znaku. Oznacza to, że macierz $M$ powinna być jak najbliższa do antysymetrycznej ($M = -M^T$). Odchylenie od idealnego balansu świetnie opisuje zatem część symetryczna $S$ macierzy $M$:
+	\begin{equation}
+		S = \frac{M + M^T}{2}.
+	\end{equation}
+
+	Na podstawie macierzy $M$ oraz $S$ wyznaczono pięć wskaźników zbiorczych służących do porównywania badanych wariantów gry:
+	
+	\begin{itemize}
+		\item \textbf{Średnia globalna odchylenia:} $\overline{M} = \frac{1}{n^2}\sum_{i=1}^{n}\sum_{j=1}^{n} M_{ij}$ -- określa ogólny kierunek i skalę nierówności gry (wartość dodatnia faworyzuje gracza X, ujemna gracza O),
+		\item \textbf{Niesprawiedliwość:} $\frac{1}{n^2}\sum_{i=1}^{n}\sum_{j=1}^{n} |S_{ij}|$ -- średni błąd bezwzględny antysymetrii; główna miara jakości balansu (im bliżej $0$, tym sprawiedliwsza gra),
+		\item \textbf{Średnia na przekątnej:} $\frac{1}{n}\sum_{i=1}^{n} M_{ii}$ -- średnia przewaga w~sytuacji graczy o~równych umiejętnościach ($\alpha_X = \alpha_O$),
+		\item \textbf{MAE na przekątnej:} $\frac{1}{n}\sum_{i=1}^{n} |M_{ii}|$ -- średnia bezwzględna asymetria dla równych graczy,
+		\item \textbf{Średni odsetek remisów:} średni procent partii zakończonych remisem w~całej siatce, pozwalający ocenić, czy dana mechanika balansująca nie prowadzi do nadmiernej liczby rozstrzygnięć remisowych.
+	\end{itemize}
+	
+	\subsection{Metodologia i opis symulacji}
+	
+	Środowisko symulacyjne zaimplementowano w języku Python. Dla każdego z badanych wariantów gry przeprowadzono po 1000 niezależnych partii symulacyjnych dla każdej z 121 komórek siatki  $(\alpha_X, \alpha_O)$. W przypadku algorytmu MCTS przyjęto 5000 iteracji na każdy ruch w celu zapewnienia stabilności algorytmu. Ponadto algorytm MCTS premiuje wygrane, przypisując każdej zakończonej zwycięskiej rozgrywce wartość 1, 0{,}5 w przypadku remisu oraz 0 w przypadku przegranej. Pozwala to modelować gracza, który stara się wyłapać błędy przeciwnika oraz zapewnia przeciwnikowi więcej okazji do błędów. Intencje gracza można dowolnie modelować, zmieniając wartość zwycięstwa lub remisu.
+	
+	Wyniki dla każdego wariantu zaprezentowano w postaci map ciepła macierzy $M$ z symetryczną skalą barwną wycentrowaną wokół zera. Ponadto poddano analizie wspomniane wyżej metryki balansu.
+	
+	
+	% ================= 3. ANALIZA WSTĘPNA =================
+	\section{Analiza wstępna: Klasyczna wersja gry kółko i~krzyżyk}
+	
+	% ================= 4. ANALIZA 1 =================
+	\section{Analiza 1: Sekwencja ruchów XOOXOXOXO}
+
+	% ================= 5. ANALIZA 2 =================
+	\section{Analiza 2: Odwrócenie zasad}
+
+	% ================= 6. ANALIZA 3 =================
+	\section{Analiza 3: Zasada tortu}
+
+	
+	% ================= BIBLIOGRAFIA =================
+	\newpage
+	\addcontentsline{toc}{section}{Bibliografia}
+	\begin{thebibliography}{99}
+		
+		\bibitem{ribeiro2013}
+		H.~V.~Ribeiro, R.~S.~Mendes, E.~K.~Lenzi, M.~del~Castillo-Mussot i~L.~A.~N.~Amaral,
+		„Move-by-Move Dynamics of the Advantage in Chess Matches Reveals Population-Level Learning of the Game”,
+		\emph{PLoS ONE}, t.~8, nr~1, s.~e54165, sty. 2013, doi: 10.1371/journal.pone.0054165.
+		
+		\bibitem{berlekamp2001}
+		E.~R.~Berlekamp, J.~H.~Conway i~R.~K.~Guy,
+		\emph{Winning Ways for Your Mathematical Plays}, t.~1, wyd.~2.
+		Natick, MA: A~K~Peters, 2001.
+		
+		\bibitem{vandenherik2002}
+		H.~J.~van~den~Herik, J.~W.~H.~M.~Uiterwijk i~J.~van~Rijswijck,
+		„Games solved: Now and in the future”,
+		\emph{Artificial Intelligence}, t.~134, nr~1--2, s.~277--311, sty. 2002, doi: 10.1016/S0004-3702(01)00152-7.
+		
+		\bibitem{vonneumann1944}
+		J.~von~Neumann i~O.~Morgenstern,
+		\emph{Theory of Games and Economic Behavior}.
+		Princeton, NJ: Princeton University Press, 1944.
+		
+		\bibitem{browne2012}
+		C.~B.~Browne i~in.,
+		„A Survey of Monte Carlo Tree Search Methods”,
+		\emph{IEEE Trans. Comput. Intell. AI Games}, t.~4, nr~1, s.~1--43, mar. 2012, doi: 10.1109/TCIAIG.2012.2186810.
+		
+		\bibitem{kocsis2006}
+		L.~Kocsis i~C.~Szepesvári,
+		„Bandit Based Monte-Carlo Planning”,
+		w: \emph{Machine Learning: ECML 2006}, J.~Fürnkranz, T.~Scheffer i~M.~Spiliopoulou, Red., Lecture Notes in Computer Science, t.~4212. Berlin, Heidelberg: Springer, 2006, s.~282--293, doi: 10.1007/11871842\_29.
+		
+		\bibitem{jaffe2012}
+		A.~Jaffe, A.~Miller, E.~Andersen, Y.-E.~Liu, A.~Karlin i~Z.~Popović,
+		„Evaluating Competitive Game Balance with Restricted Play”,
+		w: \emph{Proceedings of the AAAI Conference on Artificial Intelligence and Interactive Digital Entertainment}, t.~8, nr~1, s.~26--31, paź. 2012, doi: 10.1609/aiide.v8i1.12513.
+		
+		\bibitem{haldane1956}
+		J.~B.~S.~Haldane,
+		„The estimation and significance of the logarithm of a ratio of frequencies”,
+		\emph{Annals of Human Genetics}, t.~20, nr~4, s.~309--311, 1956, doi: 10.1111/j.1469-1809.1955.tb01285.x.
+		
+		\bibitem{knuth1975}
+		D.~E.~Knuth i~R.~W.~Moore,
+		„An Analysis of Alpha-Beta Pruning”,
+		\emph{Artificial Intelligence}, t.~6, nr~4, s.~293--326, 1975, doi: 10.1016/0004-3702(75)90019-3.
+		
+		\bibitem{kavanagh2021}
+		W.~Kavanagh, A.~Miller, G.~Norman i~O.~Andrei,
+		„Balancing Turn-Based Games With Chained Strategy Generation”,
+		\emph{IEEE Transactions on Games}, t.~13, nr~2, s.~113--122, cze. 2021, doi: 10.1109/TG.2019.2943227.
+		
+		\bibitem{develin2010}
+		M.~Develin i~S.~Payne,
+		„Discrete bidding games”,
+		\emph{The Electronic Journal of Combinatorics}, t.~17, nr~1, s.~R85, cze. 2010, doi: 10.37236/357.
+		
+		\bibitem{paul2020}
+		A.~J.~Paul,
+		„Randomised fast no-loss expert system to play tic-tac-toe like a human”,
+		\emph{Cognitive Computation and Systems}, t.~2, nr~4, s.~231--241, 2020, doi: 10.1049/ccs.2020.0018.
+		
+	\end{thebibliography}
+	
+\end{document}
