@@ -78,7 +78,7 @@
 	% ================= 1. WSTĘP =================
 	\section{Wstęp}
 	
-	Jednym z fundamentalnych zagadnień w analizie deterministycznych gier kombinatorycznych o pełnej informacji jest problem asymetrii spowodowanej kolejnością wykonywania ruchów, a przede wszystkim pierwszeństwem rozpoczęcia rozgrywki. Gracz pierwszy często ma z tego powodu wymierną przewagę strategiczną, określoną jako przewaga pierwszego gracza. Zjawisko to jest widoczne zarówno w złożonych grach planszowych, takich jak np. szachy \cite{ribeiro2013}, jak i w prostych modelach o niewielkiej przestrzeni stanów.
+	Jednym z fundamentalnych zagadnień w analizie deterministycznych gier kombinatorycznych o pełnej informacji jest problem asymetrii spowodowanej kolejnością wykonywania ruchów, a przede wszystkim pierwszeństwem rozpoczęcia rozgrywki. Gracz pierwszy często ma z tego powodu wymierną przewagę strategiczną, określoną jako przewaga pierwszego gracza. Zjawisko to jest widoczne zarówno w złożonych grach planszowych, takich jak np. szachy, jak i w prostych modelach o niewielkiej przestrzeni stanów.
 	\subsection{Cel}
 	
 	W niniejszej pracy skupiono się na analizie asymetrii pierwszego ruchu w deterministycznych grach kombinatorycznych o pełnej informacji na przykładzie gry znanej jako kółko i krzyżyk. Ponadto w pracy opracowano i zweryfikowano ilościowo mechanizmy pozwalające zredukować, odwrócić lub usunąć przewagę pierwszego gracza w owej grze.
@@ -95,7 +95,7 @@
 	\begin{itemize}
 		\item podstawy teoretyczne z zakresu teorii gier, opis wykorzystywanych algorytmów oraz wykorzystane metryki oceny balansu,
 		\item analizę wstępną klasycznego wariantu gry, stanowiącą punkt odniesienia dla dalszych eksperymentów oraz ilustrującą różnice profilu rozgrywki między algorytmami Min-Max i MCTS,
-		\item ocenę skuteczności wybranych mechanik balansujących: zmiany sekwencji ruchów, odwrócenia warunku zwycięstwa, zasady tortu oraz propozycję z dodaniem nowych warunków i mechanik koniecznych do zwycięstwa,
+		\item ocenę skuteczności wybranych mechanik balansujących: zmiany sekwencji ruchów, odwrócenia warunku zwycięstwa, zasady tortu oraz propozycję z dodaniem nowego warunku i mechanik koniecznych do zwycięstwa,
 		\item zbiorcze porównanie wszystkich przebadanych metod oraz wnioski dotyczące ich przydatności w redukowaniu przewagi pierwszego gracza.
 	\end{itemize}
 	
@@ -197,17 +197,126 @@
 
 	% ================= 6. ANALIZA 3 =================
 	\section{Analiza 3: Zasada tortu}
+	
 
+	\section{Analiza 4: Liczby na planszy}
+	
+	Ostatnią badaną modyfikacją jest wariant wprowadzający dodatkowy warunek parzystości na polach planszy. Celem tej mechaniki jest osłabienie najsilniejszych strategicznie linii -- zwłaszcza przechodzących przez pole środkowe.
+	
+	\subsection{Definicja mechaniki i~redukcja przestrzeni układów}
+	
+	Każdemu z~dziewięciu pól planszy przypisuje się stałą wartość binarną określoną wektorem $\mathbf{v} = (v_1, v_2, \dots, v_9) \in \{0, 1\}^9$. Rozgrywka przebiega według standardowych zasad aż do momentu, gdy jeden z~graczy zajmie trzy pola tworzące linię wygrywającą $L \subset \{1, \dots, 9\}$ ($|L| = 3$). O~wyniku partii decyduje wówczas parzystość sumy wartości przypisanych do pól tej linii:
+	\begin{equation}
+		\sigma(L) = \left( \sum_{k \in L} v_k \right) \bmod 2.
+	\end{equation}
+	Jeżeli $\sigma(L) = 0$ (suma parzysta), zwycięstwo odnosi gracz, który ułożył tę linię. W~przeciwnym razie ($\sigma(L) = 1$) zwycięstwo zostaje przyznane przeciwnikowi, analogicznie do wariantu odwróconego. W~sytuacji jednoczesnego zamknięcia dwóch linii wygrywających jednym ruchem, do zwycięstwa wystarczy, aby co najmniej jedna z~nich miała sumę parzystą.
+	
+	Liczba wszystkich możliwych przypisań zer i~jedynek do planszy wynosi $2^9 = 512$. Zauważono jednak, że o~przebiegu gry decyduje wyłącznie wektor parzystości ośmiu linii wygrywających z~przestrzeni $\{0, 1\}^8$, a~ponadto układy różniące się jedynie obrotem lub odbiciem symetrycznym planszy generują izomorficzne drzewa gry. Po utożsamieniu układów dających ten sam zestaw parzystości linii przestrzeń poszukiwań zredukowano z~$512$ do $38$ unikalnych wariantów (obejmujących jako przypadki skrajne grę klasyczną dla $\mathbf{v} = \mathbf{0}$ oraz grę odwróconą dla $\mathbf{v} = \mathbf{1}$).
+	
+	Dobór najbardziej sprawiedliwej planszy przeprowadzono w~dwuetapowym skanie symulacyjnym dla algorytmu MCTS:
+	\begin{enumerate}
+		\item \textbf{Etap wstępny} -- ocena wszystkich $38$ klas równoważności na rzadszej siatce parametrów $(\alpha_X, \alpha_O) \in \{0{,}00;\; 0{,}25;\; 0{,}50;\; 0{,}75;\; 1{,}00\}^2$ i~wyłonienie $10$ układów o~najniższej sumie niesprawiedliwości oraz MAE na przekątnej,
+		\item \textbf{Etap dokładny} -- weryfikacja wybranej czołówki na pełnej siatce $11 \times 11$ z~krokiem $0{,}1$. 
+	\end{enumerate}
+	
+	Najlepszy balans uzyskano dla wektora $\mathbf{v}^* = (0, 0, 0, 0, 0, 1, 0, 1, 1)$, któremu odpowiada następujący rozkład wartości na planszy $3 \times 3$:
+	\begin{equation}
+		V^* = \begin{pmatrix}
+			0 & 0 & 0 \\
+			0 & 0 & 1 \\
+			0 & 1 & 1
+		\end{pmatrix}.
+	\end{equation}
+	Warto zaznaczyć, że procedura poszukiwania optymalnego wektora nie zawsze wskazuje dokładnie ten sam układ jako pierwszy w~rankingu. Wynika to z~losowego charakteru zarówno samych symulacji wewnątrz algorytmu MCTS, jak i~ruchów wykonywanych przy błędzie gracza, połączonego ze skończoną liczbą rozgrywanych partii oraz ograniczoną liczbą iteracji MCTS na etapie przeszukiwania. Ponieważ kilka najlepszych układów z~czołówki osiąga bardzo zbliżone wartości łącznego błędu balansu, zmiana ziarna losowości, liczby gier w~komórce siatki lub liczby iteracji algorytmu może nieznacznie zmieniać kolejność na szczycie zestawienia. Wszystkie wyłaniane w~ten sposób układy łączy jednak ta sama cecha -- zaburzenie parzystości linii przechodzących przez pole środkowe i~zapewnienie zbliżonego poziomu wyrównania rozgrywki.
+	
+	W~przypadku wybranego układu $\mathbf{v}^*$ spośród czterech linii przechodzących przez pole środkowe aż trzy mają sumę nieparzystą. Oznacza to, że zajęcie centrum w~pierwszym ruchu przestaje dawać graczowi~X prostą drogę do wymuszenia zwycięstwa.
+	\subsection{Wyniki symulacji i~ocena balansu}
+	
+	Dla wyznaczonego układu $\mathbf{v}^*$ przeprowadzono symulację na pełnej siatce $(\alpha_X, \alpha_O)$ przy wykorzystaniu algorytmu MCTS. Zestawienie wyznaczonych metryk w~porównaniu z~klasyczną wersją gry przedstawiono w~Tabeli~\ref{tab:wyniki_parzysta}, natomiast pełny rozkład logarytmu szans $M_{ij}$ zaprezentowano na Rysunku~\ref{fig:heatmapa_parzysta}.
+	
+	\begin{table}[H]
+		\centering
+		\caption{Porównanie metryk balansu dla wariantu klasycznego oraz optymalnego układu z~parzystą sumą linii ($\mathbf{v}^* = (0,0,0,0,0,1,0,1,1)$, algorytm MCTS).}
+		\label{tab:wyniki_parzysta}
+		\begin{tabular}{lcc}
+			\toprule
+			\textbf{Metryka} & \textbf{Klasyczne TTT} & \textbf{Parzysta suma ($\mathbf{v}^*$)} \\
+			\midrule
+			Średnia globalna odchylenia ($\overline{M}$) & $0{,}859$ & $0{,}283$ \\
+			Niesprawiedliwość (MAE antysymetrii) & $0{,}859$ & $0{,}284$ \\
+			Średnia na przekątnej & $0{,}906$ & $0{,}287$ \\
+			MAE na przekątnej & $0{,}906$ & $0{,}287$ \\
+			Średni odsetek remisów & $25{,}5\%$ & $18{,}1\%$ \\
+			\bottomrule
+		\end{tabular}
+	\end{table}
+	
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.82\textwidth]{SS_heatmap_parzysta.png}
+		\caption{Mapa ciepła logarytmu szans $M_{ij}$ wygranej gracza~X względem gracza~O dla wariantu z~parzystą sumą linii ($\mathbf{v}^* = (0,0,0,0,0,1,0,1,1)$) w~funkcji parametrów umiejętności $\alpha_X$ oraz $\alpha_O$.}
+		\label{fig:heatmapa_parzysta}
+	\end{figure}
+	
+	Uzyskane wyniki potwierdzają, że wprowadzenie warunku parzystości jest najskuteczniejszą metodą balansowania spośród wszystkich przebadanych wariantów:
+	\begin{itemize}
+		\item \textbf{Ponad trzykrotna redukcja niesprawiedliwości} -- miara MAE antysymetrii spadła z~$0{,}859$ w~grze klasycznej do $0{,}284$, co oznacza znacznie większą symetrię szans przy zamianie ról i~poziomów umiejętności graczy.
+		\item \textbf{Wyrównanie szans dla graczy o~równych umiejętnościach} -- wartości na głównej przekątnej ($\alpha_X = \alpha_O$) oscylują blisko zera w~całym zakresie zaawansowania graczy (MAE na przekątnej równe $0{,}287$ wobec $0{,}906$ w~wariancie bazowym), a~dla pary graczy optymalnych ($\alpha_X = \alpha_O = 1{,}0$) gra pozostaje teoretycznie remisowa ($1000$ remisów, $M_{11,11} = 0{,}0$).
+		\item \textbf{Zachowanie rozstrzygalności rozgrywki} -- średni odsetek remisów obniżył się z~$25{,}5\%$ do $18{,}1\%$, dzięki czemu poprawa sprawiedliwości nie odbyła się kosztem sztucznego zawyżenia liczby partii nierozstrzygniętych.
+	\end{itemize}
+	
+
+	\section{Dalsze działania}
+	
+	Przeprowadzone badania dotyczyły deterministycznych gier o~pełnej informacji rozgrywanych na klasycznej planszy o~wymiarach $3 \times 3$. Zbudowane środowisko symulacyjne stanowi jednak dobrą bazę do dalszego rozwoju i~weryfikacji metod balansowania w~bardziej złożonych scenariuszach. W~ramach przyszłych prac można rozważyć następujące kierunki rozszerzeń:
+	
+	\begin{itemize}
+		\item \textbf{Wprowadzenie niepełnej informacji} -- interesującym kierunkiem jest odejście od założenia pełnej informacji na rzecz rozgrywki inspirowanej szachami typu \emph{Kriegspiel} (tzw. mgłą wojny). W~takim wariancie gracze widzą wyłącznie własne symbole, a~nad przebiegiem partii czuwa bezstronny arbiter (trzecia strona lub system). W~momencie próby zajęcia pola zajętego już przez przeciwnika arbiter informuje gracza o~niepowodzeniu ruchu, co wiąże się z~utratą kolejki lub koniecznością ponownego wyboru. Analiza balansu w~takim środowisku wymagałaby zastąpienia klasycznego algorytmu Min-Max metodami operującymi na stanach przekonań (np. \emph{Information Set MCTS}).
+		
+		\item \textbf{Skalowanie rozmiaru planszy i~uogólnione gry $(m, n, k)$} -- naturalnym krokiem jest zbadanie skuteczności zaproponowanych mechanik na większych planszach (np. $4 \times 4$ lub $5 \times 5$) oraz przy zmiennej długości linii wymaganej do zwycięstwa. Wzrost wymiaru planszy prowadzi do gwałtownej eksplozji przestrzeni stanów, co uniemożliwia pełne przeszukanie drzewa gry i~wymaga zastosowania przycinania alfa-beta, ograniczenia głębokości przeszukiwania lub zwiększenia budżetu symulacji MCTS.
+		
+		\item \textbf{Bardziej realistyczne modele błędu ludzkiego} -- w niniejszej pracy ruch nieoptymalny modelowano jako wybór w~pełni losowy. W~kolejnych eksperymentach warto uwzględnić bardziej złożone zachowania graczy, takie jak uwzględnianie jedynie bezpośrednich zagrożeń (częściowe blokowanie linii przeciwnika), wybór ruchu zależnego od oceny pozycji czy reguły eksperckie naśladujące ludzką intuicję \cite{paul2020}.
+		
+		\item \textbf{Dodatkowe mechanizmy wyrównywania szans} -- zestaw badanych modyfikacji można poszerzyć o~mechanizmy licytacyjne, w~których gracze przed rozpoczęciem właściwej partii licytują prawo do wykonania pierwszego ruchu kosztem określonego handicapu \cite{develin2010}, a~także o~automatyczne generowanie i~optymalizację reguł gry w~oparciu o~metody przeszukiwania przestrzeni strategii \cite{kavanagh2021}.
+	\end{itemize}
+	
+	
+
+	\section{Podsumowanie}
+	
+	Przeprowadzone eksperymenty pokazały, że remisowy wynik klasycznego kółka i~krzyżyk przy bezbłędnej grze obu stron nie oznacza, że gra jest sprawiedliwa. Gdy gracze zaczynają popełniać błędy, przewaga pierwszego ruchu staje się bardzo wyraźna -- w~symulacjach wariantu bazowego dla algorytmu MCTS zarówno średnie odchylenie, jak i~miara niesprawiedliwości wyniosły $0{,}859$ na korzyść gracza~X. Zbiorcze zestawienie wyników dla wszystkich pięciu przebadanych wersji gry przedstawiono w~Tabeli~\ref{tab:podsumowanie_wariantow}.
+	
+	\begin{table}[H]
+		\centering
+		\caption{Zbiorcze porównanie metryk balansu dla wszystkich przebadanych wariantów gry (algorytm MCTS, ruch losowy przy błędzie).}
+		\label{tab:podsumowanie_wariantow}
+		\begin{tabular}{lccccc}
+			\toprule
+			\textbf{Wariant gry} & \textbf{Bias ($\overline{M}$)} & \textbf{MAE asym.} & \textbf{Śr. przekątna} & \textbf{MAE przekątna} & \textbf{Remisy} \\
+			\midrule
+			Klasyczne TTT & $0{,}859$ & $0{,}859$ & $0{,}906$ & $0{,}906$ & $25{,}5\%$ \\
+			Sekwencja \texttt{XOOXOXOXO} & $-0{,}542$ & $0{,}542$ & $-0{,}545$ & $0{,}545$ & $23{,}6\%$ \\
+			Odwrócone TTT & $-1{,}471$ & $1{,}471$ & $-1{,}649$ & $1{,}649$ & $22{,}5\%$ \\
+			Zasada tortu (\emph{Pie Rule}) & $-0{,}378$ & $0{,}378$ & $-0{,}421$ & $0{,}426$ & $26{,}3\%$ \\
+			Parzysta suma ($\mathbf{v}^*$) & $\mathbf{0{,}283}$ & $\mathbf{0{,}284}$ & $\mathbf{0{,}287}$ & $\mathbf{0{,}287}$ & $\mathbf{18{,}1\%}$ \\
+			\bottomrule
+		\end{tabular}
+	\end{table}
+	
+	Na podstawie uzyskanych wyników można sformułować cztery główne wnioski:
+	\begin{itemize}
+		\item \textbf{Proste odwrócenie zasad nie wyrównuje szans} -- wariant odwrócony nie poprawił balansu gry, lecz silnie przechylił szalę na korzyść gracza~O (niesprawiedliwość wzrosła do $1{,}471$). Wynika to z~nieparzystej liczby pól na planszy, przez co gracz rozpoczynający wykonuje o~jeden ruch więcej i~często zostaje zmuszony do zamknięcia linii w~ostatnim ruchu.
+		\item \textbf{Zmiana kolejności ruchów zbyt mocno faworyzuje drugiego gracza} -- sekwencja \texttt{XOOXOXOXO} zmniejszyła niesprawiedliwość z~$0{,}859$ do $0{,}542$, ale podwójny ruch gracza~O na początku partii odwrócił przewagę na jego stronę.
+		\item \textbf{Zasada tortu (\emph{Pie Rule}) skutecznie neutralizuje silne otwarcia} -- możliwość przejęcia pierwszego ruchu przez gracza~O obniżyła miarę niesprawiedliwości ponad dwukrotnie (do $0{,}378$), pozostawiając jedynie niewielką przewagę po stronie drugiego gracza.
+		\item \textbf{Wariant z~parzystą sumą linii daje najlepszy balans} -- przypisanie polom odpowiedniego układu zer i~jedynek ($\mathbf{v}^* = (0,0,0,0,0,1,0,1,1)$) zredukowało niesprawiedliwość ponad trzykrotnie względem wersji klasycznej (do $0{,}284$), wyrównało szanse graczy na tym samym poziomie umiejętności (MAE na przekątnej równe $0{,}287$) i~jednocześnie obniżyło odsetek remisów do $18{,}1\%$.
+	\end{itemize}
+	
+	Podsumowując, najskuteczniejszym sposobem na zbalansowanie kółka i~krzyżyk bez rezygnacji z~naprzemiennej kolejności ruchów okazało się osłabienie linii przechodzących przez środek planszy za pomocą warunku parzystości. Taki mechanizm odbiera graczowi rozpoczynającemu prostą przewagę pierwszego ruchu, zachowując jednocześnie dynamiczny i~rozstrzygalny charakter rozgrywki.
 	
 	% ================= BIBLIOGRAFIA =================
 	\newpage
 	\addcontentsline{toc}{section}{Bibliografia}
 	\begin{thebibliography}{99}
-		
-		\bibitem{ribeiro2013}
-		H.~V.~Ribeiro, R.~S.~Mendes, E.~K.~Lenzi, M.~del~Castillo-Mussot i~L.~A.~N.~Amaral,
-		„Move-by-Move Dynamics of the Advantage in Chess Matches Reveals Population-Level Learning of the Game”,
-		\emph{PLoS ONE}, t.~8, nr~1, s.~e54165, sty. 2013, doi: 10.1371/journal.pone.0054165.
 		
 		\bibitem{berlekamp2001}
 		E.~R.~Berlekamp, J.~H.~Conway i~R.~K.~Guy,
@@ -243,11 +352,6 @@
 		J.~B.~S.~Haldane,
 		„The estimation and significance of the logarithm of a ratio of frequencies”,
 		\emph{Annals of Human Genetics}, t.~20, nr~4, s.~309--311, 1956, doi: 10.1111/j.1469-1809.1955.tb01285.x.
-		
-		\bibitem{knuth1975}
-		D.~E.~Knuth i~R.~W.~Moore,
-		„An Analysis of Alpha-Beta Pruning”,
-		\emph{Artificial Intelligence}, t.~6, nr~4, s.~293--326, 1975, doi: 10.1016/0004-3702(75)90019-3.
 		
 		\bibitem{kavanagh2021}
 		W.~Kavanagh, A.~Miller, G.~Norman i~O.~Andrei,
